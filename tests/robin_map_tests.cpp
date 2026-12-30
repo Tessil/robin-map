@@ -1143,6 +1143,22 @@ BOOST_AUTO_TEST_CASE(test_serialize_desearialize) {
       std::runtime_error);
 }
 
+BOOST_AUTO_TEST_CASE(test_insert_after_deserialize) {
+  tsl::robin_map<std::int32_t, std::int32_t> map{{1, 10}, {2, 20}, {3, 30}};
+  map.reserve(64);
+
+  serializer serial;
+  map.serialize(serial);
+  deserializer dserial(serial.str());
+  auto restored = decltype(map)::deserialize(dserial, true);
+  const auto bucket_count = restored.bucket_count();
+
+  restored.insert({4, 40});
+  BOOST_CHECK_EQUAL(restored.bucket_count(), bucket_count);
+  map.insert({4, 40});
+  BOOST_CHECK(restored == map);
+}
+
 BOOST_AUTO_TEST_CASE(test_serialize_desearialize_with_store_hash) {
   // insert x values; delete some values; serialize map; deserialize in new map;
   // check equal. for deserialization, test it with and without hash
