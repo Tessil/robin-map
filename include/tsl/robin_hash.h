@@ -593,11 +593,18 @@ class robin_hash : private Hash, private KeyEqual, private GrowthPolicy {
 
   robin_hash& operator=(const robin_hash& other) {
     if (&other != this) {
+      using pocca = typename std::allocator_traits<
+          allocator_type>::propagate_on_container_copy_assignment;
+      buckets_container_type buckets(
+          other.m_buckets_data,
+          pocca::value ? other.m_buckets_data.get_allocator()
+                       : m_buckets_data.get_allocator());
+
       Hash::operator=(other);
       KeyEqual::operator=(other);
       GrowthPolicy::operator=(other);
 
-      m_buckets_data = other.m_buckets_data;
+      assign_buckets_copy(buckets, pocca{});
       m_buckets = m_buckets_data.empty() ? static_empty_bucket_ptr()
                                          : m_buckets_data.data();
       m_bucket_count = other.m_bucket_count;
@@ -1591,6 +1598,15 @@ class robin_hash : private Hash, private KeyEqual, private GrowthPolicy {
     static bucket_entry empty_bucket(true);
     tsl_rh_assert(empty_bucket.empty());
     return &empty_bucket;
+  }
+
+  void assign_buckets_copy(buckets_container_type& buckets, std::true_type) {
+    m_buckets_data = std::move(buckets);
+  }
+
+  void assign_buckets_copy(buckets_container_type& buckets,
+                           std::false_type) noexcept {
+    m_buckets_data.swap(buckets);
   }
 
  private:
